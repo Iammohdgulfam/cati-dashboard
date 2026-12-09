@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CATI Progress Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#16211e;--mute:#5d6b67;--line:#dbe2df;--teal:#0f766e;--amber:#b45309;--red:#b91c1c;--blue:#1d4ed8;--bar:#e4ebe8}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1715;--card:#17211f;--ink:#e8efed;--mute:#9db0aa;--line:#2a3835;--teal:#2dd4bf;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;--bar:#243230}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Public Sans",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{margin:0;font-size:20px;font-weight:700}
+.sub{color:var(--mute);font-size:13px}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tabs button{border:0;background:transparent;color:var(--ink);padding:8px 16px;font:inherit;font-weight:500;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--teal);color:#fff}
+.tabs button:focus-visible,.refresh:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.refresh{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}
+main{max-width:1200px;margin:0 auto;padding:24px;display:grid;gap:20px}
+.overall{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.overall .row{display:flex;flex-wrap:wrap;gap:28px;margin-top:14px}
+.big{font-size:34px;font-weight:700;letter-spacing:-.5px}
+.lbl{color:var(--mute);font-size:13px}
+.track{height:12px;background:var(--bar);border-radius:6px;overflow:hidden;margin-top:12px}
+.fill{height:100%;background:var(--teal);width:0;transition:width .6s}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;border-left:4px solid var(--teal)}
+.kpi.a{border-left-color:var(--blue)}.kpi.f{border-left-color:var(--red)}.kpi.r{border-left-color:var(--amber)}.kpi.p{border-left-color:var(--mute)}
+.kpi b{display:block;font-size:26px;margin-top:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+h2{margin:0 0 12px;font-size:16px}
+.daily dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+.daily dt{color:var(--mute)}.daily dd{margin:0;font-weight:600;text-align:right}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:13px}
+td.prog{min-width:130px}
+.mini{display:inline-block;width:70px;height:7px;background:var(--bar);border-radius:4px;vertical-align:middle;margin-right:8px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--teal)}
+.zero{color:var(--mute)}
+#err{display:none;background:#fee2e2;color:#7f1d1d;padding:12px 16px;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>CATI Progress Dashboard</h1><div class="sub" id="upd">Loading…</div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <div class="tabs" role="group" aria-label="Survey type">
+      <button id="t-short" aria-pressed="true">Short CATI</button>
+      <button id="t-long" aria-pressed="false">Long CATI</button>
+    </div>
+    <button class="refresh" id="rf">Refresh</button>
+  </div>
+</header>
+<main>
+  <div id="err"></div>
+  <section class="overall" aria-label="Overall target">
+    <div class="lbl">Overall target (all CATI surveys)</div>
+    <div class="row">
+      <div><div class="big" id="o-done">–</div><div class="lbl">surveys done of <span id="o-target">–</span></div></div>
+      <div><div class="big" id="o-pct">–</div><div class="lbl">target achieved</div></div>
+      <div><div class="big" id="o-aud">–</div><div class="lbl">audited</div></div>
+      <div><div class="big" id="o-pend">–</div><div class="lbl">pending for audit</div></div>
+    </div>
+    <div class="track"><div class="fill" id="o-bar"></div></div>
+  </section>
+  <section class="kpis" id="kpis" aria-label="Totals"></section>
+  <div class="two">
+    <section class="panel daily"><h2 id="d-title">Today</h2><dl id="daily"></dl>
+      <div class="track"><div class="fill" id="d-bar"></div></div></section>
+    <section class="panel"><h2>Agents</h2><div class="scroll"><table>
+      <thead><tr><th>Agent</th><th>Progress</th><th>Submitted</th><th>Approved</th><th>Flagged</th><th>Pending audit</th></tr></thead>
+      <tbody id="rows"></tbody></table></div></section>
+  </div>
+</main>
+<script>
+let DATA=null, MODE="short";
+const f=n=>Number(n).toLocaleString("en-IN");
+const $=id=>document.getElementById(id);
+function render(){
+  if(!DATA)return;
+  const o=DATA.overall, d=DATA[MODE];
+  $("upd").textContent="Updated "+new Date(DATA.updated).toLocaleTimeString("en-IN");
+  $("o-done").textContent=f(o.done);$("o-target").textContent=f(o.target);
+  $("o-pct").textContent=o.achievedPct||(o.target?(o.done/o.target*100).toFixed(2)+"%":"–");
+  $("o-aud").textContent=f(o.audited);$("o-pend").textContent=f(o.pending);
+  $("o-bar").style.width=Math.min(100,o.target?o.done/o.target*100:0)+"%";
+  const t=d.totals;
+  $("kpis").innerHTML=[["","Total surveys",t.total],["a","Approved",t.approved],["f","Flagged",t.flagged],["r","Resubmitted",t.resubmitted],["p","Pending for audit",t.pending]]
+    .map(([c,l,v])=>`<div class="kpi ${c}"><span class="lbl">${l}</span><b>${f(v)}</b></div>`).join("");
+  const dl=d.daily, pct=dl.target?Math.min(100,dl.achieved/dl.target*100):0;
+  $("d-title").textContent=dl.from===dl.to?dl.from:dl.from+" to "+dl.to;
+  $("daily").innerHTML=`<dt>Target</dt><dd>${f(dl.target)}</dd><dt>Achieved</dt><dd>${f(dl.achieved)}</dd><dt>Progress</dt><dd>${dl.progress||pct.toFixed(1)+"%"}</dd>`;
+  $("d-bar").style.width=pct+"%";
+  const max=Math.max(1,...d.agents.map(a=>a.progress));
+  $("rows").innerHTML=d.agents.map(a=>`<tr><td>${esc(a.name)}</td>
+    <td class="prog ${a.progress?"":"zero"}"><span class="mini"><i style="width:${a.progress/max*100}%"></i></span>${f(a.progress)}</td>
+    <td>${f(a.submitted)}</td><td>${f(a.approved)}</td><td>${f(a.flagged)}</td><td>${f(a.pending)}</td></tr>`).join("");
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+async function load(){
+  try{
+    const r=await fetch("/api/data");const j=await r.json();
+    if(!r.ok)throw new Error(j.error||"Could not load data");
+    DATA=j;$("err").style.display="none";render();
+  }catch(e){$("err").textContent="Could not load the sheet: "+e.message;$("err").style.display="block"}
+}
+["short","long"].forEach(m=>$("t-"+m).onclick=()=>{MODE=m;
+  $("t-short").setAttribute("aria-pressed",m==="short");$("t-long").setAttribute("aria-pressed",m==="long");render()});
+$("rf").onclick=load;
+load();setInterval(load,120000);
+</script>
+</body>
+</html>
